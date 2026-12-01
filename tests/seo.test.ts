@@ -13,7 +13,7 @@ const robots = (html: string) => html.match(/<meta name="robots" content="([^"]+
 const get = (path: string) => fetch(base + path);
 
 describe('public crawl and contact contract over HTTP', () => {
-  it.each(['/', '/consulting', '/privacy.html', '/home-automation-troubleshooting-charlotte', '/consulting/av-proposal-review'])('%s is indexable and self canonical', async path => {
+  it.each(['/', '/consulting', '/privacy.html', '/home-automation-troubleshooting-charlotte', '/consulting/av-proposal-review', '/about'])('%s is indexable and self canonical', async path => {
     const response = await get(path), html = await response.text();
     expect(response.status).toBe(200);
     expect(response.headers.get('x-robots-tag') || '').not.toMatch(/noindex/i);
@@ -49,7 +49,7 @@ describe('public crawl and contact contract over HTTP', () => {
     const sitemap = await get('/sitemap.xml');
     expect(sitemap.status).toBe(200);
     const urls = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-    expect(urls).toEqual(['https://genxav.com/', 'https://genxav.com/consulting', 'https://genxav.com/privacy.html', 'https://genxav.com/home-automation-troubleshooting-charlotte', 'https://genxav.com/consulting/av-proposal-review']);
+    expect(urls).toEqual(['https://genxav.com/', 'https://genxav.com/consulting', 'https://genxav.com/privacy.html', 'https://genxav.com/home-automation-troubleshooting-charlotte', 'https://genxav.com/consulting/av-proposal-review', 'https://genxav.com/about']);
     for (const url of urls) {
       const page = await get(new URL(url).pathname), html = await page.text();
       expect(page.status).toBe(200);

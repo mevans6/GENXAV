@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {readFile} from 'node:fs/promises';
+import {readFile, stat} from 'node:fs/promises';
 import path from 'node:path';
 
 // Apply this project's checked-in static routing rules during local verification.
@@ -41,13 +41,14 @@ export async function createPreviewServer({directory = 'dist'} = {}) {
       // Redirects apply to incoming URLs, not internal rewrite destinations.
       const rewrite = (config.rewrites || []).find(rule => routeMatches(rule.source, url.pathname));
       const file = url.pathname === '/' ? 'index.html' : (rewrite?.destination || url.pathname).slice(1);
-      const target = path.resolve(directory, file);
+      let target = path.resolve(directory, file);
       if (!target.startsWith(`${path.resolve(directory)}/`)) {
         res.statusCode = 403;
         return res.end();
       }
+      if ((await stat(target)).isDirectory()) target = path.join(target, 'index.html');
       const body = await readFile(target);
-      res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
+      res.setHeader('Content-Type', types[path.extname(target)] || 'application/octet-stream');
       res.end(req.method === 'HEAD' ? undefined : body);
     } catch {
       res.statusCode = 404;

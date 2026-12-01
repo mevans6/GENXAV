@@ -77,7 +77,9 @@ describe('schedule-first reservation lifecycle',()=>{
   const f=await fixture();expect((await webhook(signedWebhook(f.uri,'invitee.created',false))).status).toBe(400);expect(fetch).not.toHaveBeenCalled();
   const raw='{}',t=Math.floor(Date.now()/1000)-181,sig=createHmac('sha256',process.env.CALENDLY_WEBHOOK_SIGNING_KEY!).update(`${t}.${raw}`).digest('hex');
   expect(validCalendlySignature(raw,`t=${t},v1=${sig}`,process.env.CALENDLY_WEBHOOK_SIGNING_KEY!)).toBe(false);
-  expect(correlationRequest(bookingCorrelation(f.id).replace(/^./,'0'))).toBeNull();
+  const original=bookingCorrelation(f.id);
+  const tampered=(original[0]==='0'?'1':'0')+original.slice(1);
+  expect(correlationRequest(tampered)).toBeNull();
  });
  it('does not trust a signed event URI that points outside Calendly',async()=>{const req=signedWebhook('https://attacker.example/private');expect((await webhook(req)).status).toBe(400);expect(fetch).not.toHaveBeenCalled()});
  it.each([{email:'someone-else@example.com'},{approved:false},{legacy:true}])('does not bill another email, unapproved intake, or legacy prepaid case: %j',async options=>{const f=await fixture(options);expect(await receiveCalendlyReservation({uri:f.uri},'invitee.created')).toBeNull();expect((await pg.query('select * from public.consulting_reservations')).rows).toHaveLength(0)});
