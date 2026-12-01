@@ -1,6 +1,6 @@
 # Gen X AV
 
-> Gen X AV is owned by Matt Evans, who has 29 years of experience in custom residential home automation and AV. The business provides local and onsite work in Charlotte, NC and nearby areas, with remote support and independent homeowner AV consulting nationwide.
+> Gen X AV provides specialized residential home automation and AV support, drawing on 29 years of hands-on experience. The business provides local and onsite work in Charlotte, NC and nearby areas, with remote support and independent homeowner AV consulting nationwide.
 
 - Services: home theater; smart home and home automation; Crestron and Savant programming; diagnostics and troubleshooting; commissioning; rescuing existing systems; independent AV consulting for homeowners.
 - Local and onsite service area: Charlotte, NC; Concord; Matthews; Cornelius; Fort Mill SC; Mint Hill; Pineville; Mooresville; Huntersville; Ballantyne.
@@ -14,7 +14,7 @@
 ## Main pages
 
 - [Gen X AV](https://genxav.com/): Services, contact options, and Project Intake for AV support.
-- [About Matt Evans and Gen X AV](https://genxav.com/about): Owner, experience, services, service area, hours, and labeled contacts.
+- [About Gen X AV](https://genxav.com/about): Company overview, services, experience, service area, hours, and labeled contacts.
 - [Homeowner consulting](https://genxav.com/consulting): Independent advice, free request review, initial Zoom offer, and consulting intake.
 
 ## Service details
