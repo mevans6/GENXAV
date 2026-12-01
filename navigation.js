@@ -18,3 +18,12 @@ if (menuButton && mobileMenu) {
 }
 
 document.querySelectorAll('[data-current-year]').forEach(element => { element.textContent = new Date().getFullYear(); });
+
+// Keep About available in shared menus, including the unchanged legal templates.
+document.querySelectorAll('.desktop-nav, .mobile-menu, .site-footer nav').forEach(nav => {
+  if (nav.querySelector('a[href="/about"]')) return;
+  const about = document.createElement('a');
+  about.href = '/about';
+  about.textContent = 'About';
+  nav.insertBefore(about, nav.querySelector('a.button') || null);
+});

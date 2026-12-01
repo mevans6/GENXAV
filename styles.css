@@ -24,3 +24,5 @@
 .topic-questions { max-width: 1000px; }
 .topic-questions article { padding: 20px 0; border-top: 1px solid var(--line); }
 .topic-questions h3 { margin-top: 0; }
+
+@media (min-width: 1081px) { .consulting-brand + .desktop-nav { gap: 18px; } }
