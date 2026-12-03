@@ -34,3 +34,4 @@
 .consulting-faq article { padding: 20px 0; border-top: 1px solid var(--line); }
 .consulting-faq h3 { margin-top: 0; }
 .consulting-faq p { margin-bottom: 0; }
+.admin-auth{max-width:620px}.admin-auth label{display:block;margin:20px 0}.admin-auth-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}.admin-auth .subtle-button{min-height:44px}

@@ -11,6 +11,12 @@ Node 22+ required. Run `npm ci`, copy `.env.example` to ignored `.env.local`, co
 
 `npm run build` copies the static site to `dist/`, compiles the consulting React island, and compiles Node API handlers. No Next.js runtime, Tailwind, AI SDK, or second website is introduced. Keep `api/intake.js` as the tracked build wrapper; generated API bundles and `dist/` remain ignored. Vercel must run the build before tracing functions.
 
+## Administrator passwords
+
+At `/consulting/admin`, use **Forgot / set password** to request a single-use recovery email, or **Change password** after signing in. The existing Supabase admin account email is required; the public contact address is not automatically an administrator. New passwords require at least 12 characters and matching confirmation, plus any stronger Supabase password policy. After saving, sign in again.
+
+Recovery uses Supabase `generateLink(type: 'recovery')`, the existing Resend sender, and `NEXT_PUBLIC_SITE_URL`. It does not depend on Supabase's default SMTP sender or its redirect allowlist: the email links directly to the configured site's admin page with the token in the URL fragment. The browser removes it immediately, verifies it only after an explicit Continue click, and holds the resulting session in memory. Recovery expiry is controlled by Supabase Auth. Existing/unknown/non-admin mailboxes get the same response; IP and mailbox limits prevent repeated requests. Delivery failures are logged without email addresses or tokens. No passwords or auth sessions are saved in browser storage. Supabase still enforces admin authorization on dashboard API requests.
+
 ## Structure
 
 - `index.html`, `styles.css`, `script.js`: retained core services/local marketing site and lead form
