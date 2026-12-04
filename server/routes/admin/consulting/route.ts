@@ -21,21 +21,23 @@ const quote = z.object({
 export async function GET(request: Request) {
   try {
     await admin(request);
-    const id = new URL(request.url).searchParams.get("id");
-    if (!id)
+    const params = new URL(request.url).searchParams;
+    const id = params.get("id");
+    if (!id) {
+      let query = db().from("consulting_requests")
+        .select("id,name,email,location,need,review_status,created_at,is_spam,spam_reason");
+      if (params.get('show_spam') !== 'true') query = query.eq('is_spam', false);
       return Response.json(
         {
           requests: checked(
-            await db()
-              .from("consulting_requests")
-              .select("id,name,email,location,need,review_status,created_at")
-              .order("created_at", { ascending: false })
+            await query.order("created_at", { ascending: false })
               .limit(100),
           ),
           emailReady: emailReady(),
         },
         { headers: { "Cache-Control": "no-store" } },
       );
+    }
     z.uuid().parse(id);
     const [r, files, quotes] = await Promise.all([
       db().from("consulting_requests").select("*").eq("id", id).single(),
@@ -74,7 +76,7 @@ export async function POST(request: Request) {
     const input = z
       .object({
         id: z.uuid(),
-        action: z.enum(["review", "invite", "respond", "quote"]),
+        action: z.enum(["review", "invite", "respond", "quote", "not_spam"]),
         status: z.enum(reviewStatuses).optional(),
         notes: z.string().max(6000).optional(),
         message: z.string().trim().min(1).max(6000).optional(),
@@ -84,12 +86,17 @@ export async function POST(request: Request) {
     const r = checked(
       await db()
         .from("consulting_requests")
-        .select("id,review_status")
+        .select("id,review_status,is_spam")
         .eq("id", input.id)
         .single(),
     );
     if (!r) throw new HttpError(404, "Request unavailable.");
     const now = new Date().toISOString();
+    if (input.action === 'not_spam') {
+      checked(await db().from('consulting_requests').update({ is_spam: false, spam_reason: null, updated_at: now }).eq('id', input.id));
+      return Response.json({ saved: true, message: 'Restored. Any pending request notification can now be delivered.' });
+    }
+    if (r.is_spam) throw new HttpError(409, 'Mark this request Not spam before reviewing or contacting the requester.');
     if (input.action === "quote") {
       if (!input.quote) throw new HttpError(400, "Complete the quote fields.");
       const { id, ...details } = input.quote;

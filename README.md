@@ -41,3 +41,7 @@ The consulting site and signed webhooks are deployed. Sandbox payment, delivered
 ## Crawl and content review
 
 See `docs/VISIBILITY-REVIEW.md` for canonical/indexing rules, phone ownership, verification, and follow-up page scope. The local preview applies the checked-in static redirects and response headers from `vercel.json`; use `PORT=3100 npm run dev` for an alternate port. `tests/seo.test.ts` checks the crawl/contact HTTP contract without provider calls or form submissions.
+
+## Intake spam filtering
+
+See `docs/INTAKE-SPAM-REVIEW.md` for the proposed intake controls, local verification, two review-only migrations, optional backfill, and Matt's Turnstile setup steps. Apply the first migration to an isolated database before testing this branch's saved submissions. The code intentionally skips Turnstile with a warning until both keys are configured; the database migration remains required.

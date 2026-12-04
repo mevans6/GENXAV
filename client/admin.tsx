@@ -2,11 +2,12 @@ import React, { useState, type FormEvent } from 'react';
 import { ConsultingAdmin } from './consulting-admin';
 import { adminAuth, passwordError, takeRecoveryToken } from './admin-auth';
 
-type Lead = { id: string; name: string; email: string; message: string };
+type Lead = { id: string; name: string; email: string; message: string; is_spam: boolean; spam_reason: string | null };
 type Recovery = { token: string; invalid: boolean };
 export function Admin({ recovery: initialRecovery = { token: '', invalid: false } }: { recovery?: Recovery }) {
   const [token, setToken] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [showSpam, setShowSpam] = useState(false);
   const [recovery, setRecovery] = useState(initialRecovery.token);
   const [mode, setMode] = useState<'login' | 'request' | 'verify' | 'password'>(initialRecovery.token ? 'verify' : initialRecovery.invalid ? 'request' : 'login');
   const [error, setError] = useState(initialRecovery.invalid ? 'This recovery link is invalid or expired. Request a new link.' : '');
@@ -14,11 +15,28 @@ export function Admin({ recovery: initialRecovery = { token: '', invalid: false 
   const [busy, setBusy] = useState(false);
   const [verifiedRecovery, setVerifiedRecovery] = useState(false);
   function show(next: typeof mode) { setError(''); setNotice(''); setMode(next); }
-  async function authorize(accessToken: string) {
-    const response = await fetch('/api/consulting/integrator-leads', { headers: { Authorization: `Bearer ${accessToken}` } });
+  async function authorize(accessToken: string, includeSpam = false) {
+    const response = await fetch(`/api/consulting/integrator-leads${includeSpam ? '?show_spam=true' : ''}`, { headers: { Authorization: `Bearer ${accessToken}` } });
     const result = await response.json();
     if (!response.ok) throw Error(result.error || 'Administrator access required.');
     return result.leads as Lead[];
+  }
+  async function filterSpam(includeSpam: boolean) {
+    setBusy(true); setError('');
+    try { setLeads(await authorize(token, includeSpam)); setShowSpam(includeSpam); }
+    catch (error) { setError(error instanceof Error ? error.message : 'Could not refresh leads.'); }
+    finally { setBusy(false); }
+  }
+  async function restoreLead(id: string) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/consulting/integrator-leads', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action: 'not_spam' }) });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || 'Could not restore lead.');
+      setLeads(await authorize(token, showSpam));
+      setNotice('Lead restored. Any pending request notification can now be delivered.');
+    } catch (error) { setError(error instanceof Error ? error.message : 'Could not restore lead.'); }
+    finally { setBusy(false); }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,7 +74,7 @@ export function Admin({ recovery: initialRecovery = { token: '', invalid: false 
           form.reset();
           // Revoke refresh sessions and clear in-memory credentials after the change.
           await client.auth.signOut();
-          setToken(''); setLeads([]); setVerifiedRecovery(false); setMode('login');
+          setToken(''); setLeads([]); setShowSpam(false); setVerifiedRecovery(false); setMode('login');
           setNotice('Your password has been changed. Sign in with your new password.');
         }
       }
@@ -66,12 +84,15 @@ export function Admin({ recovery: initialRecovery = { token: '', invalid: false 
   async function signOut() {
     setBusy(true);
     try { await (await adminAuth()).auth.signOut({ scope: 'local' }); }
-    finally { setToken(''); setLeads([]); setVerifiedRecovery(false); setBusy(false); show('login'); }
+    finally { setToken(''); setLeads([]); setShowSpam(false); setVerifiedRecovery(false); setBusy(false); show('login'); }
   }
   if (token && mode === 'login') return <>
     <div className="admin-auth-actions"><button className="button" disabled={busy} onClick={signOut}>Sign out</button><button className="subtle-button" onClick={() => show('password')}>Change password</button></div>
-    <ConsultingAdmin token={token}/>
-    <section><h2>Project leads</h2>{leads.length === 0 ? <p>No project leads.</p> : leads.map(lead => <article className="form-panel" key={lead.id}><h3>{lead.name}</h3><p>{lead.email}</p><pre>{lead.message}</pre></article>)}</section>
+    <label className="admin-spam-filter"><input type="checkbox" checked={showSpam} disabled={busy} onChange={event => { void filterSpam(event.target.checked); }}/>Show spam</label>
+    {error && <p className="error" role="alert">{error}</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
+    <ConsultingAdmin token={token} showSpam={showSpam}/>
+    <section><h2>Project leads</h2>{leads.length === 0 ? <p>No project leads.</p> : leads.map(lead => <article className="form-panel" key={lead.id}><h3>{lead.name}{lead.is_spam ? ' · Spam' : ''}</h3><p>{lead.email}</p><pre>{lead.message}</pre>{lead.is_spam && <><p>Spam reason: {lead.spam_reason?.replaceAll('_', ' ')}</p><button className="subtle-button" disabled={busy} onClick={() => { void restoreLead(lead.id); }}>Not spam</button></>}</article>)}</section>
   </>;
   const titles = { login: 'Private lead dashboard', request: 'Set or reset your password', verify: 'Choose a new password', password: 'Change your password' };
   return <form className="form-panel admin-auth" onSubmit={submit} aria-busy={busy}>
