@@ -51,10 +51,13 @@ export async function flushConsultingNotifications(limit = 5) {
       const r = checked(
         await db()
           .from("consulting_requests")
-          .select("id,name,email,phone,location,need,description,created_at,review_status,invitation_hash")
+          .select("id,name,email,phone,location,need,description,created_at,review_status,invitation_hash,is_spam")
           .eq("id", notice.request_id)
           .single(),
       );
+      // Defense in depth if a request was flagged after the worker claimed its notice.
+      // Leave the notice pending so a manual Not spam decision can restore delivery.
+      if (r.is_spam) continue;
       const validInvite =
         notice.kind !== "invitation" ||
         (r.review_status === "approved" &&

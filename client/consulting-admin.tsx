@@ -18,6 +18,8 @@ type Intake = {
   review_status: string;
   internal_notes: string;
   created_at: string;
+  is_spam: boolean;
+  spam_reason: string | null;
 };
 type Attachment = { id: string; filename: string; mime: string; bytes: number };
 type Quote = {
@@ -39,7 +41,7 @@ const blank: Quote = {
   project_status: "proposed",
   internal_notes: "",
 };
-export function ConsultingAdmin({ token }: { token: string }) {
+export function ConsultingAdmin({ token, showSpam = false }: { token: string; showSpam?: boolean }) {
   const [requests, setRequests] = useState<Intake[]>([]);
   const [selected, setSelected] = useState<Intake>();
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -57,7 +59,8 @@ export function ConsultingAdmin({ token }: { token: string }) {
   const [reservation, setReservation] = useState<{id:string;starts_at:string;timezone:string;payment_due_at:string;appointment_status:string;payment_status:string;review_reason:string|null;stripe_session_id:string|null}|null>(null);
   const api = useCallback(
     async (path = "", payload?: object) => {
-      const r = await fetch(`/api/consulting/admin/consulting${path}`, {
+      const suffix = !payload && !path && showSpam ? '?show_spam=true' : path;
+      const r = await fetch(`/api/consulting/admin/consulting${suffix}`, {
         method: payload ? "POST" : "GET",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -70,7 +73,7 @@ export function ConsultingAdmin({ token }: { token: string }) {
       if (!r.ok) throw Error(d.error);
       return d;
     },
-    [token],
+    [token, showSpam],
   );
   async function refresh() {
     const d = await api();
@@ -79,6 +82,7 @@ export function ConsultingAdmin({ token }: { token: string }) {
   }
   useEffect(() => {
     let active = true;
+    setSelected(undefined);
     async function start() {
       try {
         const d = await api();
@@ -143,6 +147,7 @@ export function ConsultingAdmin({ token }: { token: string }) {
       setNotice(d.message || "Saved.");
       if (d.url) setInvite(d.url);
       await refresh();
+      if (kind === 'not_spam') setSelected({ ...selected, is_spam: false, spam_reason: null });
       if (kind === "review")
         setSelected({
           ...selected,
@@ -220,6 +225,7 @@ export function ConsultingAdmin({ token }: { token: string }) {
           {requests.map((r) => (
             <button key={r.id} disabled={busy} onClick={() => select(r.id)}>
               {r.name}
+              {r.is_spam ? ' · Spam' : ''}
               <small>
                 {reviewLabels[r.review_status]} · {r.need}
                 <br />
@@ -241,6 +247,7 @@ export function ConsultingAdmin({ token }: { token: string }) {
               </p>
               <h3>{selected.need}</h3>
               <p className="preserve-lines">{selected.description}</p>
+              {selected.is_spam && <div className="notice"><p>Spam reason: {selected.spam_reason?.replaceAll('_', ' ')}. Notifications are paused while this request is flagged.</p><button className="subtle-button" disabled={busy} onClick={() => { void action('not_spam'); }}>Not spam</button></div>}
               <PhotoGallery
                 photos={attachments
                   .filter((f) => f.mime === "image/jpeg")
@@ -264,6 +271,7 @@ export function ConsultingAdmin({ token }: { token: string }) {
                   ))}
                 </ul>
               )}
+              <fieldset disabled={busy || selected.is_spam}>
               <div className="form-field">
                 <label htmlFor="review-status">Review status</label>
                 <select
@@ -514,6 +522,7 @@ export function ConsultingAdmin({ token }: { token: string }) {
                   </details>
                 </form>
               </div>
+              </fieldset>
             </div>
           ) : (
             <p>Select a request to review its details and attachments.</p>

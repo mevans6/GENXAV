@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { business, consultationPrice, intakeNeeds } from "@lib/business";
 import { preparePhoto } from "./photo-upload";
+import { mountIntakeGuard } from './intake-guard';
 type Attachment = {
   key: string;
   file: File;
@@ -10,6 +11,8 @@ type Attachment = {
   uploadedId?: string;
 };
 export default function IntakeForm() {
+  const formRef = useRef<HTMLFormElement>(null);
+  const guard = useRef<ReturnType<typeof mountIntakeGuard> | null>(null);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -17,6 +20,12 @@ export default function IntakeForm() {
   const [progress, setProgress] = useState("");
   const [done, setDone] = useState("");
   const [id, setId] = useState(() => crypto.randomUUID());
+  useEffect(() => {
+    if (!formRef.current) return;
+    const protection = mountIntakeGuard(formRef.current, 'consulting-intake');
+    guard.current = protection;
+    return () => { protection.destroy(); guard.current = null; };
+  }, [done]);
   function changed() {
     setId(crypto.randomUUID());
     setFiles((current) => current.map(({ uploadedId: _id, ...f }) => f));
@@ -58,6 +67,8 @@ export default function IntakeForm() {
     setBusy(true);
     setError("");
     try {
+      if (!guard.current) throw Error('The form is still loading. Please try again.');
+      const turnstileToken = await guard.current.token();
       const attachments: string[] = [];
       for (const [index, file] of files.entries()) {
         if (file.uploadedId) {
@@ -92,7 +103,9 @@ export default function IntakeForm() {
           location: f.get("location"),
           need: f.get("need"),
           description: f.get("description"),
-          website: f.get("website"),
+          company_website: f.get("company_website"),
+          rendered_at: f.get("rendered_at"),
+          turnstile_token: turnstileToken,
           attachments,
           consent: f.get("consent") === "on",
         }),
@@ -102,6 +115,7 @@ export default function IntakeForm() {
       setDone(d.reference);
     } catch (e) {
       setError((e as Error).message);
+      guard.current?.reset();
     } finally {
       setBusy(false);
       setProgress("");
@@ -127,7 +141,8 @@ export default function IntakeForm() {
     );
   return (
     <div className="support-layout">
-      <form className="form-panel" onSubmit={submit} onChange={changed}>
+      <form ref={formRef} className="form-panel" onSubmit={submit} onChange={changed}>
+        <input type="hidden" name="rendered_at" />
         <h2>Tell us about your situation.</h2>
         <p>
           Use your own words. You don’t need technical terminology, equipment
@@ -258,10 +273,11 @@ export default function IntakeForm() {
           )}
         </div>
         <div className="intake-honeypot" aria-hidden="true">
-          <label htmlFor="intake-website">Website</label>
+          <label htmlFor="intake-website">Company website</label>
           <input
             id="intake-website"
-            name="website"
+            name="company_website"
+            aria-hidden="true"
             tabIndex={-1}
             autoComplete="off"
           />
@@ -279,6 +295,7 @@ export default function IntakeForm() {
             {error}
           </p>
         )}
+        <div data-intake-verification role="group" aria-label="Security verification" />
         <button className="button" disabled={busy || preparing}>
           {busy
             ? progress
